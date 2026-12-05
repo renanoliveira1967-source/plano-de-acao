@@ -91,6 +91,13 @@ main{padding-block:18px 48px}
 .tag{border:1px solid var(--line);border-radius:4px;padding:0 6px;white-space:nowrap}
 .pp{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pp.all{color:var(--green);font-weight:600}
+.tag.trava{border-color:var(--soonink);color:var(--soonink);font-weight:600}
+.card.lock{border-style:dashed;border-color:var(--mute)}
+.card.lock:not(.late) .ct{color:var(--mute)}
+.wait{display:flex;gap:6px;align-items:flex-start;margin-top:8px;font-size:13px;background:var(--panel);border-radius:6px;padding:6px 8px;line-height:1.35}
+.card.late .wait{background:rgba(255,255,255,.35)}
+.wait.risk{color:var(--pinkink)}
+.ico{width:15px;height:15px;flex:none;margin-top:1px}
 .acts{display:flex;gap:6px;margin-top:9px}
 .mv{border:1.5px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 10px;font-size:13px;font-weight:600;cursor:pointer;min-height:34px}
 .mv.go{border-color:var(--green);color:var(--green)}
@@ -152,6 +159,12 @@ textarea{resize:vertical}
 .seg label:last-child{border-right:0}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg label:has(input:checked){background:var(--ink);color:var(--bg)}
+.seg label:has(input:disabled){opacity:.4;cursor:not-allowed}
+.ps li .st{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+.ps li.ok .st{color:var(--green)}
+.logadd select{flex:1;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--bg);font-size:16px}
+.hint{color:var(--mute);font-size:13px}
+.hint:empty{display:none}
 .chk{display:flex;gap:8px;align-items:center;font-size:15px}
 .chk input{width:18px;height:18px}
 .sub3{display:grid;gap:8px;font-size:14px}
@@ -279,6 +292,12 @@ dialog{width:100vw;max-width:100vw;max-height:calc(100svh - 12px);margin:auto 0 
   </div>
   <label class="chk"><input id="fAlta" type="checkbox"> Prioridade alta</label>
   <label class="f">Detalhes<textarea id="fNotas" rows="3" maxlength="2000" placeholder="Como fazer, contatos, links, valores…"></textarea></label>
+  <div class="sub3" id="depBox">
+    <h3>Só começa depois de <small id="depN"></small></h3>
+    <ul class="ps" id="depList"></ul>
+    <div class="logadd"><select id="depSel" aria-label="Escolher a tarefa que precisa terminar antes"></select><button class="btn ghost" id="depAdd" type="button">Adicionar</button></div>
+    <small class="hint" id="depTrava"></small>
+  </div>
   <div class="sub3">
     <h3>Passos <small id="psN"></small></h3>
     <div class="prog" id="psProg" hidden><i></i></div>
@@ -362,7 +381,9 @@ let sb=null,me=null,souAdmin=false,carregou=false,timerRec=null;
 let tarefas=[],membros=[],decisoes=[],cfg={nome:'Plano de ação',frentes:[]};
 let fP='todos',fF='',fB='',edit=null,pS=null,colMob='afazer';
 let view=localStorage.getItem('plano.view');if(!VIEWS.includes(view))view='semana';
-let novosPassos=[],passosAtuais=[];
+let novosPassos=[],passosAtuais=[],deps=[],novasDeps=[];
+const ICO_LOCK='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const ICO_OK='<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L19 7"/></svg>';
 
 const hoje=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const pd=s=>{if(!s)return null;const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
@@ -381,8 +402,23 @@ const aberta=d=>!d.encerrada&&(!d.prazo||dias(d.prazo)>=0);
 const meuVoto=d=>{const v=(d.votos||[]).find(v=>v.user_id===me.id);return v?v.opcao:null};
 const faltaMeuVoto=()=>decisoes.filter(d=>aberta(d)&&meuVoto(d)===null);
 const mostra=id=>{['telaLogin','telaConfig','app'].forEach(x=>$('#'+x).hidden=x!==id)};
+// dependências: preDe = tarefas que precisam terminar antes; travaDe = tarefas que esperam por esta
+const tPorId=id=>tarefas.find(t=>t.id===id);
+const preDe=id=>deps.filter(d=>d.tarefa_id===id).map(d=>tPorId(d.depende_de)).filter(Boolean);
+const travaDe=id=>deps.filter(d=>d.depende_de===id).map(d=>tPorId(d.tarefa_id)).filter(Boolean);
+const faltam=t=>preDe(t.id).filter(p=>p.status!=='feito');
+const travada=t=>t.status==='afazer'&&faltam(t).length>0;
+const recente=s=>s&&Date.now()-new Date(s)<7*864e5;
+function alcanca(de,alvo){ // "de" depende, direta ou indiretamente, de "alvo"?
+  const vis=new Set(),fila=[de];
+  while(fila.length){const x=fila.pop();if(x===alvo)return true;if(vis.has(x))continue;vis.add(x);deps.forEach(d=>{if(d.tarefa_id===x)fila.push(d.depende_de)})}
+  return false;
+}
 function msgErro(e){
   const m=String(e&&e.message||'');
+  if(/BLOQUEADA/.test(m))return 'Esta tarefa depende de outra que ainda não foi concluída.';
+  if(/CICLO/.test(m))return 'Essas tarefas já dependem uma da outra.';
+  if(/duplicate key/i.test(m))return 'Essa dependência já existe.';
   if(/row-level security|permission/i.test(m))return 'Você não tem permissão para isso.';
   if(/fetch|network/i.test(m))return 'Sem conexão. Tente de novo.';
   return 'Não foi possível salvar. Tente de novo.';
@@ -457,7 +493,7 @@ function render(){
 }
 
 function renderQuadro(area,fl){
-  const por=Object.fromEntries(ST.map(([s])=>[s,fl.filter(t=>t.status===s).sort(ordem)]));
+  const por=Object.fromEntries(ST.map(([s])=>[s,fl.filter(t=>t.status===s).sort((a,b)=>(travada(a)-travada(b))||ordem(a,b))]));
   area.innerHTML=`<div class="colnav" role="group" aria-label="Coluna">${ST.map(([s,l])=>`<button type="button" data-col="${s}" aria-pressed="${colMob===s}">${l} <span>${por[s].length}</span></button>`).join('')}</div>
   <div class="board">${ST.map(([s,l])=>`<section class="col ${s===colMob?'on':''}"><div class="colh"><h2>${l}</h2><span class="n">${por[s].length}</span></div><div class="list">${por[s].length?por[s].map(cardHtml).join(''):`<div class="empty">${s==='afazer'?'Nada pendente aqui.':s==='fazendo'?'Nada em andamento.':'Nada concluído ainda.'}</div>`}</div></section>`).join('')}</div>`;
 }
@@ -469,6 +505,8 @@ function renderSemana(area){
   const ab=base.filter(t=>t.status!=='feito');
   const usados=new Set();
   const pega=fn=>{const r=ab.filter(t=>!usados.has(t.id)&&fn(t)).sort(ordem);r.forEach(t=>usados.add(t.id));return r};
+  const aguard=pega(travada);
+  const lib=pega(t=>t.status==='afazer'&&preDe(t.id).some(p=>recente(p.feito_em)));
   const late=pega(isLate);
   const hj=pega(t=>dias(t.prazo)===0);
   const prox=pega(t=>{const n=dias(t.prazo);return n!==null&&n>=1&&n<=7});
@@ -481,7 +519,7 @@ function renderSemana(area){
   const resumo=[late.length&&plural(late.length,'atrasada','atrasadas'),hj.length&&plural(hj.length,'vence hoje','vencem hoje'),prox.length&&plural(prox.length,'vence nos próximos 7 dias','vencem nos próximos 7 dias')].filter(Boolean).join(' · ')||'Nada vencendo nos próximos 7 dias.';
   let h=`<div class="wk"><div class="wkh"><h2>${esc(titulo)}</h2><p>${esc(resumo)}</p></div>`;
   if(votos.length)h+=`<div class="votebox"><b>Falta seu voto em ${plural(votos.length,'decisão','decisões')}:</b><span>${votos.map(d=>esc(d.pergunta)).join(' · ')}</span><button class="btn" type="button" data-go="decisoes">Votar</button></div>`;
-  const corpo=sec('late','Atrasadas',late)+sec('','Vence hoje',hj)+sec('','Próximos 7 dias',prox)+sec('','Em andamento',andam)+sec('','Sem prazo',sem);
+  const corpo=sec('lib','Liberadas para começar',lib)+sec('late','Atrasadas',late)+sec('','Vence hoje',hj)+sec('','Próximos 7 dias',prox)+sec('','Em andamento',andam)+sec('','Sem prazo',sem)+sec('','Aguardando outra tarefa',aguard);
   h+=corpo||`<div class="blank"><h2>Nada pendente por aqui</h2><p>${quem===me.id?'Nenhuma tarefa sua para esta semana.':'Nenhuma tarefa pendente para esta semana.'}</p></div>`;
   h+=`<p class="wkf">${plural(feitas,'tarefa concluída','tarefas concluídas')} nos últimos 7 dias${depois?` · ${plural(depois,'outra tem','outras têm')} prazo mais adiante (veja no <button class="link" type="button" data-go="quadro">Quadro</button>)`:''}.</p></div>`;
   area.innerHTML=h;
@@ -491,10 +529,19 @@ function cardHtml(t){
   const s=t.status;
   const mv=s==='afazer'?`<button class="mv" type="button" data-mv="fazendo">Começar</button><button class="mv go" type="button" data-mv="feito">Concluir</button>`:s==='fazendo'?`<button class="mv go" type="button" data-mv="feito">Concluir</button><button class="mv" type="button" data-mv="afazer">Voltar</button>`:`<button class="mv" type="button" data-mv="fazendo">Reabrir</button>`;
   const r=nomeDe(t.responsavel_id),n=nLog(t),[pk,pt]=nPassos(t);
-  return `<div class="card ${esc(s)} ${isLate(t)?'late':''} ${t.alta?'alta':''}" role="button" tabindex="0" data-id="${esc(t.id)}">
+  const fal=s==='feito'?[]:faltam(t),lock=s==='afazer'&&fal.length>0;
+  const trava=s==='feito'?[]:travaDe(t.id).filter(x=>x.status!=='feito');
+  let aviso='';
+  if(fal.length){
+    const risco=fal.some(isLate),antesDoPrazo=t.prazo&&fal.some(p=>p.prazo&&p.prazo>t.prazo);
+    const nomes=fal.map(p=>`<b>${esc(p.titulo)}</b>${p.responsavel_id||p.prazo?` (${[nomeDe(p.responsavel_id),p.prazo&&'até '+dm(p.prazo)].filter(Boolean).map(esc).join(', ')})`:''}`).join('; ');
+    aviso=`<div class="wait ${risco||antesDoPrazo?'risk':''}">${ICO_LOCK}<span>${lock?'Aguardando':'Depende de tarefa não concluída'}: ${nomes}${risco?' · <b>em risco</b>: a tarefa anterior está atrasada':''}${antesDoPrazo?' · o prazo desta vem antes do prazo da anterior':''}</span></div>`;
+  }
+  const acts=lock?`<button class="mv" type="button" data-abre="${esc(fal[0].id)}">Ver o que falta</button>`:mv;
+  return `<div class="card ${esc(s)} ${isLate(t)?'late':''} ${t.alta?'alta':''} ${lock?'lock':''}" role="button" tabindex="0" data-id="${esc(t.id)}">
   <div class="ct">${esc(t.titulo)}</div>
-  <div class="meta">${r?`<span class="who">${av(t.responsavel_id)}${esc(r)}</span>`:'<span>sem responsável</span>'}${dueHtml(t)}${t.frente?`<span class="tag">${esc(t.frente)}</span>`:''}${pt?`<span class="pp ${pk===pt?'all':''}">${pk}/${pt} passos</span>`:''}${t.exemplo?'<span class="tag">exemplo</span>':''}${n?`<span>${plural(n,'registro','registros')}</span>`:''}</div>
-  <div class="acts">${mv}</div></div>`;
+  <div class="meta">${r?`<span class="who">${av(t.responsavel_id)}${esc(r)}</span>`:'<span>sem responsável</span>'}${dueHtml(t)}${t.frente?`<span class="tag">${esc(t.frente)}</span>`:''}${trava.length?`<span class="tag trava" title="${esc('Esperando por esta: '+trava.map(x=>x.titulo).join('; '))}">Trava ${plural(trava.length,'tarefa','tarefas')}</span>`:''}${pt?`<span class="pp ${pk===pt?'all':''}">${pk}/${pt} passos</span>`:''}${t.exemplo?'<span class="tag">exemplo</span>':''}${n?`<span>${plural(n,'registro','registros')}</span>`:''}</div>
+  ${aviso}<div class="acts">${acts}</div></div>`;
 }
 
 function renderDecisoes(area){
@@ -521,30 +568,33 @@ function decHtml(d){
 
 // ===== Leitura dos dados =====
 async function carregar(){
-  const [rt,rm,rc,rd]=await Promise.all([
+  const [rt,rm,rc,rd,rx]=await Promise.all([
     sb.from('tarefas').select('*, andamentos(count), passos(id,feito)').eq('andamentos.tipo','nota'),
     sb.from('membros').select('*').order('criado_em'),
     sb.from('config').select('*').eq('id',1).maybeSingle(),
-    sb.from('decisoes').select('*, votos(user_id,opcao)').order('criado_em',{ascending:false})
+    sb.from('decisoes').select('*, votos(user_id,opcao)').order('criado_em',{ascending:false}),
+    sb.from('dependencias').select('tarefa_id,depende_de')
   ]);
   if(rt.error||rm.error){$('#subtxt').textContent='Não consegui ler os dados. Verifique a conexão.';return}
-  tarefas=rt.data;membros=rm.data;decisoes=rd.error?[]:rd.data;
+  tarefas=rt.data;membros=rm.data;decisoes=rd.error?[]:rd.data;deps=rx.error?[]:rx.data;
   if(rc.data)cfg={nome:rc.data.nome,frentes:rc.data.frentes||[]};
   souAdmin=membros.some(m=>m.user_id===me.id&&m.ativo&&m.papel==='admin');
   carregou=true;render();
+  if($('#dlg').open&&edit){edit=tPorId(edit.id)||edit;pintaDeps()}
 }
 const agendar=()=>{clearTimeout(timerRec);timerRec=setTimeout(carregar,300)};
 let canal=null;
 function tempoReal(){
   if(canal)return;
   canal=sb.channel('painel');
-  ['tarefas','andamentos','membros','config','passos','decisoes','votos'].forEach(t=>canal.on('postgres_changes',{event:'*',schema:'public',table:t},agendar));
+  ['tarefas','andamentos','membros','config','passos','decisoes','votos','dependencias'].forEach(t=>canal.on('postgres_changes',{event:'*',schema:'public',table:t},agendar));
   canal.subscribe();
 }
 
 // ===== Tarefas =====
 async function mover(id,st){
   const t=tarefas.find(x=>x.id===id);if(!t)return;
+  if(st!=='afazer'&&faltam(t).length){$('#note').textContent='Esta tarefa depende de outra que ainda não foi concluída.';return}
   const antes=t.status;t.status=st;render();
   const {error}=await sb.from('tarefas').update({status:st}).eq('id',id);
   if(error){t.status=antes;render();$('#note').textContent=msgErro(error)}
@@ -604,6 +654,38 @@ async function apagaPasso(id){
   const {error}=await sb.from('passos').delete().eq('id',p.id);
   if(error){passosAtuais.splice(i,0,p);desenhaPassos();$('#fErr').textContent=msgErro(error)}
 }
+// dependências ("só começa depois de")
+function pintaDeps(){
+  const id=edit&&edit.id;
+  const esc_=id?preDe(id):novasDeps.map(tPorId).filter(Boolean);
+  $('#depList').innerHTML=esc_.map(p=>`<li class="${p.status==='feito'?'ok':''}"><label style="cursor:default">${p.status==='feito'?ICO_OK:ICO_LOCK}<span>${esc(p.titulo)}</span><small class="st">${p.status==='feito'?'concluída':esc([nomeDe(p.responsavel_id)||'sem responsável',p.prazo&&'até '+dm(p.prazo)].filter(Boolean).join(' · '))}</small></label><button type="button" class="x" data-depdel="${esc(p.id)}" aria-label="Tirar a dependência: ${esc(p.titulo)}">×</button></li>`).join('');
+  const fal=esc_.filter(p=>p.status!=='feito').length;
+  $('#depN').textContent=esc_.length?(fal?`falta concluir ${fal}`:'tudo concluído, pode começar'):'';
+  const ja=new Set(esc_.map(p=>p.id));
+  const ops=tarefas.filter(x=>x.id!==id&&!ja.has(x.id)&&!(id&&alcanca(x.id,id)))
+    .sort((a,b)=>((a.status==='feito')-(b.status==='feito'))||a.titulo.localeCompare(b.titulo,'pt-BR'));
+  $('#depSel').innerHTML=`<option value="">${ops.length?'Escolher a tarefa que vem antes…':'Nenhuma outra tarefa disponível'}</option>`+ops.map(x=>`<option value="${esc(x.id)}">${x.status==='feito'?'✓ ':''}${esc(x.titulo)}</option>`).join('');
+  const tr=id?travaDe(id):[];
+  $('#depTrava').textContent=tr.length?'Esperando por esta tarefa: '+tr.map(x=>x.titulo).join('; ')+'.':'';
+  // enquanto falta algo, só dá para deixar em "A fazer"
+  $('#fSt').querySelectorAll('input').forEach(r=>{r.disabled=fal>0&&r.value!=='afazer'&&!r.checked});
+}
+async function addDep(){
+  const v=$('#depSel').value;if(!v)return;
+  $('#fErr').textContent='';
+  if(!edit){novasDeps.push(v);return pintaDeps()}
+  const {error}=await sb.from('dependencias').insert({tarefa_id:edit.id,depende_de:v,criado_por:me.id});
+  if(error){$('#fErr').textContent=msgErro(error);return}
+  deps.push({tarefa_id:edit.id,depende_de:v});pintaDeps();render();pintaLog();
+}
+async function delDep(pid){
+  if(!edit){novasDeps=novasDeps.filter(x=>x!==pid);return pintaDeps()}
+  const i=deps.findIndex(d=>d.tarefa_id===edit.id&&d.depende_de===pid);if(i<0)return;
+  const [d]=deps.splice(i,1);pintaDeps();render();
+  const {error}=await sb.from('dependencias').delete().eq('tarefa_id',edit.id).eq('depende_de',pid);
+  if(error){deps.splice(i,0,d);pintaDeps();render();$('#fErr').textContent=msgErro(error)}
+}
+$('#depAdd').onclick=addDep;
 function abrir(id){
   edit=id?tarefas.find(t=>t.id===id):null;
   if(id&&!edit)return;
@@ -619,8 +701,8 @@ function abrir(id){
   $('#fNotas').value=t.notas||'';
   $('#fLogTxt').value='';$('#psTxt').value='';$('#fErr').textContent='';
   $('#fDel').hidden=!edit||!(souAdmin||edit.criado_por===me.id);$('#fDelOk').hidden=true;
-  novosPassos=[];passosAtuais=[];
-  pintaPassos();pintaLog();
+  novosPassos=[];passosAtuais=[];novasDeps=[];
+  pintaDeps();pintaPassos();pintaLog();
   $('#dlg').showModal();
   if(!edit)$('#fTit').focus();
 }
@@ -640,9 +722,14 @@ $('#frm').onsubmit=async e=>{
       if(!(await addPasso()))return;
       if(!(await registrar()))return;
     }else{
+      if(body.status!=='afazer'&&novasDeps.some(x=>(tPorId(x)||{}).status!=='feito')){$('#fErr').textContent='Uma tarefa que depende de outra ainda não concluída começa em "A fazer".';return}
       const v=$('#psTxt').value.trim();if(v){novosPassos.push(v.slice(0,200));$('#psTxt').value=''}
       const r=await sb.from('tarefas').insert({...body,criado_por:me.id}).select('id').single();
       if(r.error){$('#fErr').textContent=msgErro(r.error);return}
+      if(novasDeps.length){
+        const rd=await sb.from('dependencias').insert(novasDeps.map(x=>({tarefa_id:r.data.id,depende_de:x,criado_por:me.id})));
+        if(rd.error){edit={id:r.data.id};$('#fErr').textContent='A tarefa foi criada, mas as dependências não foram salvas. Abra a tarefa e adicione de novo.';carregar();return}
+      }
       if(novosPassos.length){
         const rp=await sb.from('passos').insert(novosPassos.map((texto,i)=>({tarefa_id:r.data.id,texto,ordem:i+1,criado_por:me.id})));
         if(rp.error){edit={id:r.data.id};$('#fErr').textContent='A tarefa foi criada, mas os passos não foram salvos. Abra a tarefa e adicione de novo.';carregar();return}
@@ -757,6 +844,8 @@ document.addEventListener('click',e=>{
   const vt=e.target.closest('[data-vote]');if(vt){votar(vt.dataset.d,+vt.dataset.vote);return}
   const da=e.target.closest('[data-dact]');if(da){acaoDec(da.dataset.d,da.dataset.dact,da);return}
   const pd_=e.target.closest('[data-psdel]');if(pd_){apagaPasso(pd_.dataset.psdel);return}
+  const dd_=e.target.closest('[data-depdel]');if(dd_){delDep(dd_.dataset.depdel);return}
+  const ab_=e.target.closest('[data-abre]');if(ab_){abrir(ab_.dataset.abre);return}
   const mv=e.target.closest('[data-mv]');if(mv){mover(mv.closest('.card').dataset.id,mv.dataset.mv);return}
   if(e.target.closest('#novaBtn,#fab,#primeira,#primeiraDec')){view==='decisoes'?abrirDec():abrir(null);return}
   if(e.target.closest('#exDel')){$('#exOk').hidden=false;$('#exDel').hidden=true;return}
