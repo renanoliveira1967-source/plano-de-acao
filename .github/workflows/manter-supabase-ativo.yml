@@ -1,0 +1,35 @@
+# Evita que o Supabase (plano gratuito) pause o projeto por 7 dias sem uso.
+# A cada 3 dias faz uma leitura anônima no banco. A regra de segurança recusa
+# (erro 42501), mas a consulta chega ao Postgres e conta como atividade.
+# Se o projeto estiver pausado ou fora do ar, a execução falha e o GitHub avisa por e-mail.
+name: Manter Supabase ativo
+
+on:
+  schedule:
+    - cron: "17 13 */3 * *"   # 10h17 em São Paulo, a cada 3 dias
+  workflow_dispatch:          # botão "Run workflow" para rodar na mão
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Consulta leve no banco
+        env:
+          SUPABASE_URL: https://yteutmgjpbbjvfyibtqz.supabase.co
+          SUPABASE_KEY: sb_publishable_SF8Sg_zhF7DnZ1ZK9z-jQQ_k5oUpqGs   # chave pública, a mesma do site
+        run: |
+          resposta=$(curl -s --max-time 30 -w '\n%{http_code}' \
+            "$SUPABASE_URL/rest/v1/tarefas?select=id&limit=1" \
+            -H "apikey: $SUPABASE_KEY")
+          codigo=$(echo "$resposta" | tail -n1)
+          corpo=$(echo "$resposta" | head -n -1)
+          echo "HTTP $codigo"
+          if [ "$codigo" = "200" ] || echo "$corpo" | grep -q '"42501"'; then
+            echo "Banco respondeu. Atividade registrada."
+          else
+            echo "Banco não respondeu como esperado: $corpo"
+            exit 1
+          fi
