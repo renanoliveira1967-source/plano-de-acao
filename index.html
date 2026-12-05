@@ -140,6 +140,36 @@ main{padding-block:18px 48px}
 .opwho{grid-column:1/-1;display:flex;gap:4px;flex-wrap:wrap}
 .dfoot{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;font-size:14px;color:var(--mute)}
 .dfoot .res{color:var(--ink);font-weight:700}
+/* Calendário */
+.calbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.calbar h2{margin:0;font-size:22px;font-weight:800;min-width:200px;text-align:center}
+.navb{border:1.5px solid var(--line);background:var(--bg);border-radius:8px;min-width:42px;min-height:40px;cursor:pointer;font-size:18px;line-height:1}
+.navb.txt{font-size:15px;font-weight:600;padding:0 14px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cal .h{padding:6px;text-align:center;font-size:13px;color:var(--mute);border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--panel)}
+.dia{min-height:112px;padding:4px 5px 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.dia:hover{background:var(--panel)}
+.dia.fora{background:var(--panel)}
+.dia.fora .num{color:var(--mute)}
+.dia .num{font-size:13px;font-weight:600;align-self:flex-start;padding:0 7px;border-radius:11px;line-height:22px;font-variant-numeric:tabular-nums}
+.dia.hj .num{background:var(--ink);color:var(--bg)}
+.dia.sel{box-shadow:inset 0 0 0 2px var(--green)}
+.ev{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:4px;padding:2px 6px;font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:var(--card);color:var(--ink);font-weight:500}
+.ev:hover{border-color:var(--mute)}
+.ev.l{background:var(--pink);color:var(--pinkink);border-color:transparent}
+.ev.k{background:transparent;border-style:dashed;border-color:var(--mute);color:var(--mute)}
+.ev.f{background:transparent;border-color:transparent;color:var(--green);text-decoration:line-through}
+.ev.d{background:var(--soonbg);color:var(--soonink);border-color:transparent}
+.ev .ico{width:12px;height:12px;vertical-align:-1px;margin:0 2px 0 0}
+.mais{border:0;background:none;color:var(--mute);font-size:12px;text-align:left;padding:0 6px;cursor:pointer;text-decoration:underline}
+.dots{display:none}
+.callegend{display:flex;gap:8px 14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px;align-items:center}
+.callegend .ev{display:inline-block;width:auto;cursor:default}
+.agenda{margin-top:18px;display:grid;gap:18px}
+.agenda .ad:not(.sel){display:none}
+.ad h3{font-size:16px;margin:0 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ad .vazio{color:var(--mute);font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.decrow{display:flex;gap:10px;align-items:center;background:var(--soonbg);color:var(--soonink);border-radius:10px;padding:10px 12px;font-weight:600;cursor:pointer;border:0;width:100%;text-align:left;font-size:15px}
 .login{min-height:100svh;display:grid;place-items:center;padding:24px max(5vw,16px)}
 .login form{width:min(380px,100%);display:grid;gap:14px}
 .login h1{font-size:40px}
@@ -224,6 +254,17 @@ main{padding-bottom:90px}
 .two{grid-template-columns:minmax(0,1fr)}
 dialog{width:100vw;max-width:100vw;max-height:calc(100svh - 12px);margin:auto 0 0;border-radius:16px 16px 0 0}
 .dl{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+.calbar h2{min-width:0;flex:1;font-size:19px}
+.calbar .navb.txt{order:5}
+.cal .h{font-size:12px;padding:4px 0}
+.dia{min-height:50px;padding:4px 2px;align-items:center;gap:4px}
+.dia .num{align-self:center}
+.dia .ev,.dia .mais{display:none}
+.dots{display:flex;gap:3px;justify-content:center;flex-wrap:wrap}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.dots i.l{background:var(--pinkink)}.dots i.k{background:var(--mute)}.dots i.f{background:var(--green)}.dots i.d{background:var(--soonink)}
+.agenda .ad:not(.sel){display:block}
+.agenda .ad.sel h3{color:var(--green)}
 }
 </style>
 </head>
@@ -263,6 +304,7 @@ dialog{width:100vw;max-width:100vw;max-height:calc(100svh - 12px);margin:auto 0 
   <nav class="tabs" id="tabs" aria-label="Seções">
     <button class="tab" type="button" data-go="semana"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Minha semana<span class="badge" id="bSem"></span></button>
     <button class="tab" type="button" data-go="quadro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></svg>Quadro</button>
+    <button class="tab" type="button" data-go="calendario"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2M11 17.5h2"/></svg>Calendário</button>
     <button class="tab" type="button" data-go="decisoes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/><path d="M4 20h16"/></svg>Decisões<span class="badge" id="bDec"></span></button>
   </nav>
 </div></header>
@@ -376,7 +418,10 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ST=[['afazer','A fazer'],['fazendo','Em andamento'],['feito','Concluído']];
 const CORES=['#00a86b','#1f5eff','#c2410c','#7c3aed','#0e7490','#be185d','#4d7c0f'];
-const VIEWS=['semana','quadro','decisoes'];
+const VIEWS=['semana','quadro','calendario','decisoes'];
+let calMes=(()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1)})(),calDia=null,verSemPrazo=false;
+const chave=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const celular=()=>matchMedia('(max-width:760px)').matches;
 let sb=null,me=null,souAdmin=false,carregou=false,timerRec=null;
 let tarefas=[],membros=[],decisoes=[],cfg={nome:'Plano de ação',frentes:[]};
 let fP='todos',fF='',fB='',edit=null,pS=null,colMob='afazer';
@@ -489,7 +534,45 @@ function render(){
   if(view==='decisoes')return renderDecisoes(area);
   if(!tarefas.length){area.innerHTML='<div class="blank"><h2>O plano está vazio</h2><p>Cadastre a primeira ação: o que fazer, quem faz e até quando.</p><button class="btn" type="button" id="primeira">+ Primeira tarefa</button></div>';return}
   if(view==='semana')return renderSemana(area);
+  if(view==='calendario')return renderCalendario(area,fl);
   renderQuadro(area,fl);
+}
+
+function renderCalendario(area,fl){
+  const y=calMes.getFullYear(),m=calMes.getMonth();
+  const ini_=new Date(y,m,1-new Date(y,m,1).getDay());
+  const semanas=Math.ceil((new Date(y,m,1).getDay()+new Date(y,m+1,0).getDate())/7);
+  const hojeK=chave(new Date());
+  // o que cai em cada dia: tarefas pelo prazo e fim de votações
+  const porDia={};
+  fl.filter(t=>t.prazo).sort(ordem).forEach(t=>(porDia[t.prazo]??=[]).push({t}));
+  decisoes.filter(d=>d.prazo&&!d.encerrada).forEach(d=>(porDia[d.prazo]??=[]).push({d}));
+  const cls=x=>x.d?'d':x.t.status==='feito'?'f':isLate(x.t)?'l':travada(x.t)?'k':'a';
+  const evHtml=x=>x.d
+    ?`<button type="button" class="ev d" data-go="decisoes" title="${esc('Fim da votação: '+x.d.pergunta)}">Votação: ${esc(x.d.pergunta)}</button>`
+    :`<button type="button" class="ev ${cls(x)}" data-id="${esc(x.t.id)}" title="${esc(x.t.titulo+(nomeDe(x.t.responsavel_id)?' · '+nomeDe(x.t.responsavel_id):''))}">${travada(x.t)?ICO_LOCK:''}${x.t.responsavel_id?esc(ini(nomeDe(x.t.responsavel_id)))+' · ':''}${esc(x.t.titulo)}</button>`;
+  let cel='';
+  for(let i=0;i<semanas*7;i++){
+    const d=new Date(ini_.getFullYear(),ini_.getMonth(),ini_.getDate()+i),k=chave(d),its=porDia[k]||[];
+    const lim=its.length>3?2:3;
+    cel+=`<div class="dia ${d.getMonth()!==m?'fora':''} ${k===hojeK?'hj':''} ${k===calDia?'sel':''}" data-dia="${k}" role="button" tabindex="0" aria-label="${esc(d.toLocaleDateString('pt-BR',{day:'numeric',month:'long'}))}${its.length?', '+plural(its.length,'item','itens'):''}"><span class="num">${d.getDate()}</span>${its.slice(0,lim).map(evHtml).join('')}${its.length>lim?`<button type="button" class="mais" data-mais="${k}">+${its.length-lim} mais</button>`:''}${its.length?`<span class="dots">${its.slice(0,4).map(x=>`<i class="${cls(x)}"></i>`).join('')}</span>`:''}</div>`;
+  }
+  const nomeMes=calMes.toLocaleDateString('pt-BR',{month:'long',year:'numeric'}).replace(' de ',' ');
+  const semPrazo=fl.filter(t=>!t.prazo&&t.status!=='feito').sort(ordem);
+  // lista do mês (no celular) e do dia escolhido (no computador)
+  const diasMes=Object.keys(porDia).filter(k=>k.startsWith(chave(calMes).slice(0,7))).sort();
+  if(calDia&&calDia.startsWith(chave(calMes).slice(0,7))&&!diasMes.includes(calDia))diasMes.push(calDia),diasMes.sort();
+  const rotDia=k=>{const s=pd(k).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});return s.charAt(0).toUpperCase()+s.slice(1)};
+  const agenda=diasMes.map(k=>{const its=porDia[k]||[];return `<section class="ad ${k===calDia?'sel':''}" id="ad-${k}"><h3>${esc(rotDia(k))}${k===hojeK?' <small class="hint">hoje</small>':''}</h3>${its.length?`<div class="grid">${its.map(x=>x.d?`<button type="button" class="decrow" data-go="decisoes">Fim da votação: ${esc(x.d.pergunta)}</button>`:cardHtml(x.t)).join('')}</div>`:`<div class="vazio">Nada com prazo neste dia.<button class="btn ghost" type="button" data-novo-dia="${k}">+ Tarefa para ${esc(dm(k))}</button></div>`}</section>`}).join('');
+  area.innerHTML=`<div class="calbar"><button class="navb" type="button" data-cal="-1" aria-label="Mês anterior">‹</button><h2>${esc(nomeMes.charAt(0).toUpperCase()+nomeMes.slice(1))}</h2><button class="navb" type="button" data-cal="1" aria-label="Próximo mês">›</button><button class="navb txt" type="button" data-cal="0">Hoje</button></div>
+  <div class="cal">${['dom','seg','ter','qua','qui','sex','sáb'].map(s=>`<div class="h">${s}</div>`).join('')}${cel}</div>
+  <div class="callegend"><span class="ev">a fazer</span><span class="ev l">atrasada</span><span class="ev k">${ICO_LOCK}travada</span><span class="ev d">fim de votação</span><span class="ev f">concluída</span><span class="grow"></span>${semPrazo.length?`<button class="link" type="button" id="tgSemPrazo">${plural(semPrazo.length,'tarefa sem prazo','tarefas sem prazo')} · ${verSemPrazo?'esconder':'ver lista'}</button>`:''}</div>
+  ${verSemPrazo&&semPrazo.length?`<section class="sec" style="margin-top:16px"><h3>Sem prazo <span class="n">${semPrazo.length}</span></h3><div class="grid">${semPrazo.map(cardHtml).join('')}</div></section>`:''}
+  <div class="agenda">${agenda}</div>`;
+}
+function escolheDia(k){
+  calDia=k;render();
+  const el=document.getElementById('ad-'+k);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 function renderQuadro(area,fl){
@@ -686,10 +769,10 @@ async function delDep(pid){
   if(error){deps.splice(i,0,d);pintaDeps();render();$('#fErr').textContent=msgErro(error)}
 }
 $('#depAdd').onclick=addDep;
-function abrir(id){
+function abrir(id,prazo){
   edit=id?tarefas.find(t=>t.id===id):null;
   if(id&&!edit)return;
-  const t=edit||{status:'afazer',responsavel_id:view==='semana'?(pS&&pS!=='todos'?pS:me.id):(fP!=='todos'?fP:me.id),frente:fF};
+  const t=edit||{status:'afazer',responsavel_id:view==='semana'?(pS&&pS!=='todos'?pS:me.id):(fP!=='todos'?fP:me.id),frente:fF,prazo:prazo||(view==='calendario'&&calDia)||''};
   $('#dlgT').textContent=edit?'Editar tarefa':'Nova tarefa';
   $('#fTit').value=t.titulo||'';
   const ops=membros.filter(m=>m.ativo||m.user_id===t.responsavel_id);
@@ -846,6 +929,13 @@ document.addEventListener('click',e=>{
   const pd_=e.target.closest('[data-psdel]');if(pd_){apagaPasso(pd_.dataset.psdel);return}
   const dd_=e.target.closest('[data-depdel]');if(dd_){delDep(dd_.dataset.depdel);return}
   const ab_=e.target.closest('[data-abre]');if(ab_){abrir(ab_.dataset.abre);return}
+  // calendário
+  const cn=e.target.closest('[data-cal]');if(cn){const n=+cn.dataset.cal,h=new Date();calMes=n?new Date(calMes.getFullYear(),calMes.getMonth()+n,1):new Date(h.getFullYear(),h.getMonth(),1);if(!n)calDia=chave(h);render();return}
+  const ev=e.target.closest('.ev[data-id]');if(ev){abrir(ev.dataset.id);return}
+  const ma=e.target.closest('[data-mais]');if(ma){escolheDia(ma.dataset.mais);return}
+  const nd=e.target.closest('[data-novo-dia]');if(nd){abrir(null,nd.dataset.novoDia);return}
+  if(e.target.closest('#tgSemPrazo')){verSemPrazo=!verSemPrazo;render();return}
+  const di=e.target.closest('.dia[data-dia]');if(di){const k=di.dataset.dia;if(!k.startsWith(chave(calMes).slice(0,7))){calMes=new Date(pd(k).getFullYear(),pd(k).getMonth(),1)}if(celular())escolheDia(k);else{calDia=k;render();abrir(null,k)}return}
   const mv=e.target.closest('[data-mv]');if(mv){mover(mv.closest('.card').dataset.id,mv.dataset.mv);return}
   if(e.target.closest('#novaBtn,#fab,#primeira,#primeiraDec')){view==='decisoes'?abrirDec():abrir(null);return}
   if(e.target.closest('#exDel')){$('#exOk').hidden=false;$('#exDel').hidden=true;return}
@@ -853,7 +943,10 @@ document.addEventListener('click',e=>{
   const c=e.target.closest('.card,.cell');if(c&&c.dataset.id)abrir(c.dataset.id);
 });
 document.addEventListener('change',e=>{const c=e.target.closest('[data-ps]');if(c)marcaPasso(c.dataset.ps,c.checked)});
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('card')){e.preventDefault();abrir(e.target.dataset.id)}});
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('card')){e.preventDefault();abrir(e.target.dataset.id)}
+  else if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('dia')){e.preventDefault();e.target.click()}
+});
 $('#frente').onchange=e=>{fF=e.target.value;render()};
 $('#busca').oninput=e=>{fB=e.target.value;render()};
 
