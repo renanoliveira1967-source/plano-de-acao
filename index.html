@@ -125,6 +125,7 @@ main{padding-block:18px 48px}
 .dec .dm{font-size:14px;color:var(--mute);margin-top:3px}
 .dec .dm b{color:var(--soonink);background:var(--soonbg);padding:1px 6px;border-radius:4px;font-weight:600}
 .dec .det{margin:0;font-size:15px;white-space:pre-wrap}
+.dec .dimg{display:block;width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
 .ops{display:grid;gap:6px}
 .op{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer;min-height:50px}
 .op::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--p,0%);background:var(--greenbg);transition:width .3s}
@@ -646,7 +647,11 @@ function decHtml(d){
     return `<button type="button" class="op ${mv===i?'mine':''} ${!ab&&max&&cont[i]===max?'win':''}" data-vote="${i}" data-d="${esc(d.id)}" ${ab?'':'disabled'} aria-pressed="${mv===i}" style="--p:${p}%"><span class="opl">${esc(o)}${mv===i?'<small>seu voto</small>':''}</span><span class="opn">${plural(cont[i],'voto','votos')}</span>${quem.length?`<span class="opwho">${quem.map(v=>av(v.user_id)).join('')}</span>`:''}</button>`}).join('');
   const res=!ab?(lider.length===1?`<span class="res">Escolhida: ${esc(lider[0])}</span>`:lider.length?`<span class="res">Empate: ${lider.map(esc).join(' e ')}</span>`:'<span>Ninguém votou.</span>'):`<span>${tot} de ${ativos.length} votaram${faltam.length?' · falta: '+faltam.map(m=>esc(m.nome)).join(', '):''}</span>${ab&&mv!==null?'<span>Toque de novo no seu voto para tirá-lo.</span>':''}`;
   const acts=pode?`<span class="grow"></span>${!d.encerrada&&ab?`<button class="mv" type="button" data-dact="encerrar" data-d="${esc(d.id)}">Encerrar votação</button>`:''}${!ab?`<button class="mv" type="button" data-dact="reabrir" data-d="${esc(d.id)}">Reabrir</button>`:''}<button class="mv" type="button" data-dact="excluir" data-d="${esc(d.id)}">Excluir</button><button class="mv" type="button" data-dact="excluirok" data-d="${esc(d.id)}" hidden style="border-color:var(--pinkink);color:var(--pinkink)">Confirmar exclusão</button>`:'';
-  return `<article class="dec"><div><h3>${esc(d.pergunta)}</h3><div class="dm">${quando}${autor?' · criada por '+esc(autor):''}</div></div>${d.detalhes?`<p class="det">${esc(d.detalhes)}</p>`:''}<div class="ops">${ops}</div><div class="dfoot">${res}${acts}</div></article>`;
+  // Linha "imagem: img/arquivo.webp" no texto vira foto (só arquivos da pasta img/ do próprio site)
+  const imgs=[],rxImg=/^\s*imagem:\s*(img\/[\w.-]+\.(?:webp|png|jpe?g))\s*$/gim;
+  const det=(d.detalhes||'').replace(rxImg,(_,src)=>{imgs.push(src);return ''}).trim();
+  const fotos=imgs.map(s=>`<a href="${esc(s)}" target="_blank" rel="noopener"><img class="dimg" src="${esc(s)}" alt="Imagem da decisão" loading="lazy"></a>`).join('');
+  return `<article class="dec"><div><h3>${esc(d.pergunta)}</h3><div class="dm">${quando}${autor?' · criada por '+esc(autor):''}</div></div>${det?`<p class="det">${esc(det)}</p>`:''}${fotos}<div class="ops">${ops}</div><div class="dfoot">${res}${acts}</div></article>`;
 }
 
 // ===== Leitura dos dados =====
